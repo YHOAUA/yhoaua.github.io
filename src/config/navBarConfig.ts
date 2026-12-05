@@ -24,6 +24,12 @@ const getDynamicNavBarConfig = (): NavBarConfig => {
 		url: "/my/",
 		icon: "material-symbols:person",
 		children: [
+			{
+				name: "摘录",
+				url: "/hitokoto/",
+				icon: "material-symbols:format-quote-rounded",
+			},
+
 			// 根据配置决定是否添加相册，在siteConfig关闭pages.gallery时导航栏不显示相册
 			...(siteConfig.pages.gallery ? [LinkPreset.Gallery] : []),
 

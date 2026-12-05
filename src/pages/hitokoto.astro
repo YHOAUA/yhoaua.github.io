@@ -1,0 +1,167 @@
+---
+import { getCollection } from "astro:content";
+import { Icon } from "astro-icon/components";
+import MainGridLayout from "@/layouts/MainGridLayout.astro";
+import "@/styles/hitokoto.css";
+
+const excerptEntries = await getCollection(
+	"excerpts",
+	({ data }) => !data.draft,
+);
+const excerpts = excerptEntries
+	.map((entry) => ({
+		id: entry.id,
+		...entry.data,
+		text: entry.body?.trim() ?? "",
+	}))
+	.filter((item) => item.text)
+	.sort((a, b) => b.order - a.order || a.id.localeCompare(b.id, "zh-CN"));
+const kinds = [...new Set(excerpts.map((item) => item.kind))];
+---
+
+<MainGridLayout title="摘录" description="书摘、诗词与偶然记下的话">
+	<div class="flex w-full rounded-(--radius-large) overflow-hidden relative min-h-32">
+		<excerpt-library class="card-base z-10 px-6 py-6 md:px-9 relative w-full" data-pagefind-body>
+			<header class="mb-6">
+				<div class="flex items-center gap-3 mb-3">
+					<div class="h-8 w-8 rounded-lg bg-(--primary) flex items-center justify-center text-white dark:text-black/70">
+						<Icon name="material-symbols:format-quote-rounded" class="text-[1.5rem]" />
+					</div>
+					<h2 class="text-3xl font-bold text-neutral-900 dark:text-neutral-100">摘录</h2>
+				</div>
+				<p class="text-base text-neutral-600 dark:text-neutral-400 leading-relaxed">
+					书摘、诗词与偶然记下的话，共 {excerpts.length} 则。
+				</p>
+			</header>
+
+			<nav class="flex flex-wrap gap-2 mb-6" aria-label="摘录分类">
+				<button
+					type="button"
+					class="excerpt-filter btn-regular px-3 py-1.5 rounded-lg bg-(--primary) text-white transition-colors duration-200 text-sm font-medium"
+					data-filter="全部"
+					aria-pressed="true"
+				>
+					全部
+				</button>
+				{kinds.map((kind) => (
+					<button
+						type="button"
+						class="excerpt-filter btn-regular px-3 py-1.5 rounded-lg bg-(--btn-regular-bg) text-(--btn-content) hover:bg-(--btn-regular-bg-hover) transition-colors duration-200 text-sm font-medium"
+						data-filter={kind}
+						aria-pressed="false"
+					>
+						{kind}
+					</button>
+				))}
+			</nav>
+
+			<div class="excerpt-grid" data-list>
+				{excerpts.map((item) => (
+					<article
+						class="excerpt-card group relative flex flex-col min-h-52 p-5 rounded-xl border border-(--line-divider) bg-(--btn-card-bg-hover) hover:border-(--primary) transition-colors duration-300"
+						data-kind={item.kind}
+						data-id={item.id}
+					>
+						<div class="flex items-center justify-between gap-3 mb-4">
+							<span class="text-xs px-2 py-1 rounded-md bg-(--btn-regular-bg) text-(--btn-content) font-medium">
+								{item.kind}
+							</span>
+							<button
+								type="button"
+								class="excerpt-copy btn-regular inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs text-(--btn-content) hover:bg-(--btn-regular-bg-hover) transition-colors duration-200"
+								data-copy
+								data-copy-text={`${item.text} —— ${item.author}${item.source}`}
+							>
+								<Icon name="material-symbols:content-copy-outline-rounded" class="text-base" />
+								<span data-copy-label>复制</span>
+							</button>
+						</div>
+
+						<blockquote class="excerpt-text grow text-xl md:text-2xl font-medium text-neutral-800 dark:text-neutral-100 leading-loose whitespace-pre-line">
+							{item.text}
+						</blockquote>
+
+						<footer class="mt-5 pt-4 border-t border-(--line-divider)">
+							<p class="text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed">
+								<span class="font-semibold text-neutral-700 dark:text-neutral-200">{item.author}</span>
+								<span class="mx-1.5 text-neutral-300 dark:text-neutral-600">/</span>
+								<cite class="not-italic">{item.source}</cite>
+							</p>
+							{item.note && <p class="mt-2 text-xs text-neutral-400 dark:text-neutral-500">{item.note}</p>}
+						</footer>
+					</article>
+				))}
+			</div>
+
+			<div class="excerpt-empty hidden flex-col items-center justify-center py-14 text-neutral-400 dark:text-neutral-500" data-empty>
+				<Icon name="material-symbols:book-2-outline-rounded" class="text-5xl mb-3" />
+				<p class="text-sm">这个分类里还没有摘录。</p>
+			</div>
+			<p class="sr-only" data-status aria-live="polite"></p>
+		</excerpt-library>
+	</div>
+</MainGridLayout>
+
+<script is:inline>
+	if (!customElements.get("excerpt-library")) {
+		class ExcerptLibrary extends HTMLElement {
+			connectedCallback() {
+				if (this.dataset.ready === "true") return;
+				this.dataset.ready = "true";
+				this.status = this.querySelector("[data-status]");
+				this.empty = this.querySelector("[data-empty]");
+				this.querySelectorAll("[data-filter]").forEach((button) => {
+					button.addEventListener("click", () => this.filter(button));
+				});
+				this.querySelectorAll("[data-copy]").forEach((button) => {
+					button.addEventListener("click", () => this.copy(button));
+				});
+			}
+
+			filter(button) {
+				const kind = button.dataset.filter;
+				let visibleCount = 0;
+				this.querySelectorAll("[data-filter]").forEach((item) => {
+					const active = item === button;
+					item.setAttribute("aria-pressed", String(active));
+					item.classList.toggle("bg-(--primary)", active);
+					item.classList.toggle("text-white", active);
+					item.classList.toggle("bg-(--btn-regular-bg)", !active);
+					item.classList.toggle("text-(--btn-content)", !active);
+					item.classList.toggle("hover:bg-(--btn-regular-bg-hover)", !active);
+				});
+				this.querySelectorAll("[data-kind]").forEach((item) => {
+					const visible = kind === "全部" || item.dataset.kind === kind;
+					item.hidden = !visible;
+					if (visible) visibleCount += 1;
+				});
+				if (this.empty) {
+					this.empty.classList.toggle("hidden", visibleCount !== 0);
+					this.empty.classList.toggle("flex", visibleCount === 0);
+				}
+			}
+
+			async copy(button) {
+				const text = button.dataset.copyText;
+				const label = button.querySelector("[data-copy-label]");
+				if (!text || !label) return;
+				button.disabled = true;
+				label.textContent = "复制中…";
+				try {
+					await navigator.clipboard.writeText(text);
+					label.textContent = "已复制";
+					if (this.status) this.status.textContent = "摘录已复制到剪贴板。";
+				} catch (error) {
+					label.textContent = "复制失败";
+					if (this.status) this.status.textContent = "浏览器没有授予剪贴板权限。";
+				} finally {
+					window.setTimeout(() => {
+						button.disabled = false;
+						label.textContent = "复制";
+					}, 1600);
+				}
+			}
+		}
+		customElements.define("excerpt-library", ExcerptLibrary);
+	}
+</script>

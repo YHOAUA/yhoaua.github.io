@@ -1,0 +1,55 @@
+/* Hallmark · genre: editorial · macrostructure: Quote-Led · theme: Newsprint · enrichment: none · nav: preserved · footer: preserved */
+:root {
+	--color-hitokoto-paper: oklch(0.975 0.012 82);
+	--color-hitokoto-paper-muted: oklch(0.935 0.022 78);
+	--color-hitokoto-ink: oklch(0.245 0.026 48);
+	--color-hitokoto-ink-muted: oklch(0.46 0.03 52);
+	--color-hitokoto-accent: oklch(0.57 0.155 39);
+	--color-hitokoto-accent-ink: oklch(0.985 0.008 82);
+	--color-hitokoto-rule: oklch(0.76 0.035 68);
+	--color-hitokoto-focus: oklch(0.42 0.15 250);
+	--color-hitokoto-error: oklch(0.5 0.18 28);
+	--color-hitokoto-success: oklch(0.47 0.12 150);
+
+	--font-hitokoto-display: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+	--font-hitokoto-body: "Roboto", "Noto Sans CJK SC", sans-serif;
+	--font-hitokoto-meta: "JetBrains Mono Variable", ui-monospace, monospace;
+
+	--space-hitokoto-xs: 0.25rem;
+	--space-hitokoto-sm: 0.5rem;
+	--space-hitokoto-md: 0.75rem;
+	--space-hitokoto-lg: 1rem;
+	--space-hitokoto-xl: 1.5rem;
+	--space-hitokoto-2xl: 2rem;
+	--space-hitokoto-3xl: 3rem;
+	--space-hitokoto-4xl: 4rem;
+
+	--text-hitokoto-xs: 0.75rem;
+	--text-hitokoto-sm: 0.875rem;
+	--text-hitokoto-base: 1rem;
+	--text-hitokoto-display: clamp(2rem, 5.2vw, 4.5rem);
+
+	--ease-hitokoto-out: cubic-bezier(0.16, 1, 0.3, 1);
+	--ease-hitokoto-in: cubic-bezier(0.7, 0, 0.84, 0);
+	--ease-hitokoto-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+	--dur-hitokoto-fast: 120ms;
+	--dur-hitokoto-normal: 220ms;
+	--dur-hitokoto-slow: 420ms;
+
+	--rule-hitokoto-thin: 1px;
+	--radius-hitokoto-card: 1rem;
+	--radius-hitokoto-button: 0.25rem;
+}
+
+:root.dark {
+	--color-hitokoto-paper: oklch(0.22 0.018 55);
+	--color-hitokoto-paper-muted: oklch(0.27 0.025 55);
+	--color-hitokoto-ink: oklch(0.92 0.024 82);
+	--color-hitokoto-ink-muted: oklch(0.72 0.03 75);
+	--color-hitokoto-accent: oklch(0.72 0.13 48);
+	--color-hitokoto-accent-ink: oklch(0.18 0.025 48);
+	--color-hitokoto-rule: oklch(0.42 0.035 60);
+	--color-hitokoto-focus: oklch(0.75 0.12 245);
+	--color-hitokoto-error: oklch(0.72 0.15 28);
+	--color-hitokoto-success: oklch(0.72 0.11 150);
+}

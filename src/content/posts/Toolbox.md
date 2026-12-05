@@ -13,8 +13,9 @@ draft: false
 - [一千零一夜](https://www.youtube.com/watch?v=csE5CV-rhIc&list=PLATwx1z00HsdanKZcTMQEc-n_Bhu_aZ76&index=208)
 - [一千零一夜书单](https://www.douban.com/doulist/44717965/?start=0&sort=seq&playable=0&sub_type=)
 - [八分](https://open.spotify.com/show/3vU3mHs2twLhYvyh0Nr3hM)
-- 锵锵三人行
-
+- [锵锵三人行](https://www.youtube.com/playlist?list=PLkheQo2NaB_OWw6dXvqozemO1MZTBSpOt)
+- [袁腾飞讲两宋风云](https://www.youtube.com/watch?v=U83jXLGeybc)
+- [王立群读《史记》秦始皇](https://www.youtube.com/watch?v=caLt7zOyqx8)
 
 ## 软件工具
 ### macOS 软件

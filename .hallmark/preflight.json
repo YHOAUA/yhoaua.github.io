@@ -1,0 +1,9 @@
+{
+	"date": "2026-09-25",
+	"framework": "Astro 6 with Tailwind CSS 4",
+	"fontStack": "Roboto body with JetBrains Mono for code",
+	"palette": "Existing OKLCH theme tokens driven by --hue",
+	"motion": "CSS transitions and View Transitions; no motion library",
+	"spacing": "4px-based custom property scale",
+	"preserved": ["global layout", "navigation component", "footer component", "theme switching"]
+}

@@ -59,8 +59,21 @@ const charactersCollection = defineCollection({
 	}),
 });
 
+const excerptsCollection = defineCollection({
+	loader: glob({ pattern: "**/*.md", base: "./src/content/excerpts" }),
+	schema: z.object({
+		author: z.string(),
+		source: z.string(),
+		kind: z.enum(["书摘", "诗词", "随笔"]),
+		note: z.string().optional().default(""),
+		order: z.number().int().optional().default(0),
+		draft: z.boolean().optional().default(false),
+	}),
+});
+
 export const collections = {
 	posts: postsCollection,
 	spec: specCollection,
 	characters: charactersCollection,
+	excerpts: excerptsCollection,
 };

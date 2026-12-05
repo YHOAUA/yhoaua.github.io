@@ -1,0 +1,13 @@
+---
+author: 作者
+source: 《作品名》
+kind: 诗词
+order: 10
+draft: false
+note: ""
+---
+
+第一句写在这里，
+第二句直接换行。
+
+需要分节时空一行即可。
