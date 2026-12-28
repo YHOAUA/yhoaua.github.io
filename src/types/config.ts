@@ -708,6 +708,9 @@ export type MusicPlayerConfig = {
 	// 是否显示歌词
 	showLyrics?: boolean;
 
+	// 播放时是否让浏览器标签页标题显示当前歌词（默认开启）
+	titleLyrics?: boolean;
+
 	// 是否在导航栏显示音乐播放器
 	showInNavbar?: boolean;
 

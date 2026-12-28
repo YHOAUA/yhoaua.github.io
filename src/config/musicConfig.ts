@@ -22,6 +22,9 @@ export const musicPlayerConfig: MusicPlayerConfig = {
 	// 是否显启用歌词
 	showLyrics: true,
 
+	// 播放时是否让浏览器标签页标题显示当前歌词
+	titleLyrics: true,
+
 	// Meting API 配置
 	meting: {
 		// Meting API 地址

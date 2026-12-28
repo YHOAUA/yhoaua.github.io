@@ -35,6 +35,7 @@ const managerConfigStr = JSON.stringify({
 	volume: config.volume ?? 0.7,
 	playMode: config.playMode ?? "list",
 	showLyrics: config.showLyrics ?? true,
+	titleLyrics: config.titleLyrics ?? true,
 	i18n: {
 		noPlaying: i18n(I18nKey.musicNoPlaying),
 		lyrics: i18n(I18nKey.musicLyrics),
@@ -174,6 +175,67 @@ const managerConfigStr = JSON.stringify({
         window.dispatchEvent(new CustomEvent(name, { detail: detail || {} }));
     }
 
+    // ── 浏览器标签页标题跟随歌词 ─────────────────────────────
+    var titleState = {
+        base: document.title, // 页面原本的标题（无歌词覆盖时）
+        applied: false        // 当前标题是否被歌词覆盖
+    };
+    var swupTitleHooked = false;
+
+    /** 当前正在播放的歌词文本，没有则返回空串 */
+    function currentLyricText() {
+        if (!state.isPlaying || state.currentLrcIndex < 0) return '';
+        var line = state.lyrics[state.currentLrcIndex];
+        return line && line.text ? line.text : '';
+    }
+
+    function updateLyricTitle() {
+        if (!config.titleLyrics) return;
+
+        var text = currentLyricText();
+
+        if (text) {
+            if (!titleState.applied) titleState.base = document.title;
+            document.title = text;
+            titleState.applied = true;
+        } else if (titleState.applied) {
+            // 暂停 / 无歌词 / 歌词未开始 → 还原页面标题
+            document.title = titleState.base;
+            titleState.applied = false;
+        }
+    }
+
+    // 切换页面时 swup 会更新 document.title，这里同步基准标题
+    function syncBaseTitle() {
+        var text = currentLyricText();
+
+        // 重复触发 / 标题没被换掉时无需处理
+        if (titleState.applied && text && document.title === text) return;
+
+        titleState.base = document.title;
+        if (text) {
+            document.title = text;
+            titleState.applied = true;
+        } else {
+            titleState.applied = false;
+        }
+    }
+
+    function bindSwupTitleHook() {
+        if (swupTitleHooked) return;
+        if (!window.swup || !window.swup.hooks) return;
+        window.swup.hooks.on('page:view', syncBaseTitle);
+        swupTitleHooked = true;
+    }
+
+    function hookSwupTitle() {
+        bindSwupTitleHook();
+        // swup 初始化完成后再绑定
+        document.addEventListener('swup:enable', bindSwupTitleHook);
+        // 兜底：不依赖 swup 实例的自定义事件
+        document.addEventListener('swup:page:view', syncBaseTitle);
+    }
+
     // ── Meting fetch ─────────────────────────────────────────
     async function fetchMetingData() {
         if (!config.meting) return;
@@ -262,12 +324,14 @@ const managerConfigStr = JSON.stringify({
             audio.play().then(function () {
                 state.isPlaying = true;
                 emit('fm:play-state', { isPlaying: true });
+                updateLyricTitle();
             }).catch(function (e) {
                 console.warn('Autoplay blocked:', e);
             });
         } else {
             state.isPlaying = false;
             emit('fm:play-state', { isPlaying: false });
+            updateLyricTitle();
         }
     }
 
@@ -277,11 +341,13 @@ const managerConfigStr = JSON.stringify({
             audio.play().then(function () {
                 state.isPlaying = true;
                 emit('fm:play-state', { isPlaying: true });
+                updateLyricTitle();
             });
         } else {
             audio.pause();
             state.isPlaying = false;
             emit('fm:play-state', { isPlaying: false });
+            updateLyricTitle();
         }
     }
 
@@ -385,6 +451,7 @@ const managerConfigStr = JSON.stringify({
             if (idx !== state.currentLrcIndex) {
                 state.currentLrcIndex = idx;
                 emit('fm:lrc-index', { index: idx });
+                updateLyricTitle();
             }
         }
     });
@@ -490,5 +557,7 @@ const managerConfigStr = JSON.stringify({
         playTrackByIndex: playTrackByIndex,
         loadTrack: loadTrack
     };
+
+    hookSwupTitle();
 })();
 </script>
