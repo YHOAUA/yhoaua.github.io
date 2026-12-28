@@ -37,3 +37,5 @@ Firefly-docs/
 cache/
 package/
 .obsidian/
+# 画廊优化产物（构建时生成）
+public/gallery-optimized/

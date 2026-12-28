@@ -1,11 +1,13 @@
 ---
 interface Props {
 	src: string;
+	/** 列表用缩略图，不传则使用 src */
+	thumb?: string;
 	albumId: string;
 	alt?: string;
 }
 
-const { src, albumId, alt = "" } = Astro.props;
+const { src, thumb, albumId, alt = "" } = Astro.props;
 ---
 
 <div class="gallery-photo-card break-inside-avoid mb-3">
@@ -16,7 +18,7 @@ const { src, albumId, alt = "" } = Astro.props;
     class="block rounded-xl overflow-hidden group cursor-pointer"
   >
     <img
-      src={src}
+      src={thumb ?? src}
       alt={alt}
       loading="lazy"
       decoding="async"

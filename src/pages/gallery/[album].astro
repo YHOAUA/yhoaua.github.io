@@ -40,6 +40,8 @@ const columnWidth = galleryConfig.columnWidth || 240;
           src={cover}
           alt={albumMeta.name}
           class="w-full h-full object-cover"
+          decoding="async"
+          fetchpriority="high"
         />
         <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
         <!-- 返回按钮 -->
@@ -129,7 +131,11 @@ const columnWidth = galleryConfig.columnWidth || 240;
           style={`column-count: 2; column-gap: 0.75rem; --col-width: ${columnWidth}px;`}
         >
           {photos.map((photo) => (
-            <PhotoCard src={photo} albumId={albumMeta.id} />
+            <PhotoCard
+              src={photo.src}
+              thumb={photo.thumb}
+              albumId={albumMeta.id}
+            />
           ))}
         </div>
       ) : (

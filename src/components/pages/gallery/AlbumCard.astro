@@ -6,7 +6,10 @@ import { url } from "@/utils/url-utils";
 interface Props {
 	id: string;
 	name: string;
+	/** 全尺寸封面地址（缩略图缺失时的回退） */
 	cover: string;
+	/** 卡片缩略图地址（400px WebP），可选 */
+	coverThumb?: string;
 	description?: string;
 	date?: string;
 	location?: string;
@@ -14,8 +17,20 @@ interface Props {
 	photoCount: number;
 }
 
-const { id, name, cover, description, date, location, tags, photoCount } =
-	Astro.props;
+const {
+	id,
+	name,
+	cover,
+	coverThumb,
+	description,
+	date,
+	location,
+	tags,
+	photoCount,
+} = Astro.props;
+
+// 卡片只有 300-400px 宽，优先用缩略图，没有就回退全尺寸封面
+const coverSrc = coverThumb || cover;
 ---
 
 <a
@@ -25,9 +40,9 @@ const { id, name, cover, description, date, location, tags, photoCount } =
 >
   <!-- Cover Image -->
   <div class="aspect-4/3 relative overflow-hidden">
-    {cover ? (
+    {coverSrc ? (
       <img
-        src={cover}
+        src={coverSrc}
         alt={name}
         class="w-full h-full object-cover pointer-events-none transition-transform duration-500 group-hover:scale-105"
         loading="lazy"
