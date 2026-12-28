@@ -158,6 +158,53 @@ const managerConfigStr = JSON.stringify({
     else if (config.playMode === 'one') state.playMode = 1;
     else state.playMode = 0;
 
+    // ── 跨页面加载的状态持久化（新标签页 / 刷新后不重置播放器） ──
+    var STORAGE_KEY_PLAYBACK = 'firefly-music-playback';
+    var STORAGE_KEY_PLAYLIST = 'firefly-music-playlist';
+    var PLAYLIST_CACHE_TTL = 30 * 60 * 1000; // 歌单缓存 30 分钟
+    var PLAYBACK_STATE_TTL = 24 * 60 * 60 * 1000; // 播放进度 24 小时内有效
+    var lastSaveAt = 0;
+    // 待恢复的进度：{ time, playing }
+    var pendingRestore = null;
+
+    function readStorage(key) {
+        try {
+            var raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function writeStorage(key, value) {
+        try {
+            localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+            // 无痕模式 / 存储已满时忽略
+        }
+    }
+
+    function savePlaybackState(force) {
+        var track = state.playlist[state.currentIndex];
+        if (!track) return;
+        var now = Date.now();
+        if (!force && now - lastSaveAt < 1000) return;
+        lastSaveAt = now;
+        writeStorage(STORAGE_KEY_PLAYBACK, {
+            trackUrl: track.url,
+            time: audio.currentTime || 0,
+            playing: !!state.isPlaying,
+            updatedAt: now
+        });
+    }
+
+    function readSavedPlayback() {
+        var saved = readStorage(STORAGE_KEY_PLAYBACK);
+        if (!saved || !saved.trackUrl) return null;
+        if (Date.now() - (saved.updatedAt || 0) > PLAYBACK_STATE_TTL) return null;
+        return saved;
+    }
+
     // ── Shuffle helpers ──────────────────────────────────────
     function generateShuffleQueue(excludeCurrentIndex) {
         // 创建不包含当前歌曲的索引数组
@@ -276,6 +323,15 @@ const managerConfigStr = JSON.stringify({
     async function fetchMetingData() {
         if (!config.meting) return;
         var m = config.meting;
+
+        // 先用本地缓存的歌单，避免每次打开新页面都重新请求 Meting API
+        var cached = readStorage(STORAGE_KEY_PLAYLIST);
+        if (cached && Array.isArray(cached.items) && cached.items.length > 0
+            && Date.now() - (cached.fetchedAt || 0) < PLAYLIST_CACHE_TTL) {
+            state.playlist = cached.items;
+            return;
+        }
+
         var apis = [m.api].concat(m.fallbackApis || []);
 
         for (var i = 0; i < apis.length; i++) {
@@ -302,6 +358,10 @@ const managerConfigStr = JSON.stringify({
                             pic: item.pic || item.cover || '',
                             lrc: item.lrc
                         };
+                    });
+                    writeStorage(STORAGE_KEY_PLAYLIST, {
+                        fetchedAt: Date.now(),
+                        items: state.playlist
                     });
                     return;
                 }
@@ -361,6 +421,7 @@ const managerConfigStr = JSON.stringify({
                 state.isPlaying = true;
                 emit('fm:play-state', { isPlaying: true });
                 updateLyricTitle();
+                savePlaybackState(true);
             }).catch(function (e) {
                 console.warn('Autoplay blocked:', e);
             });
@@ -368,6 +429,8 @@ const managerConfigStr = JSON.stringify({
             state.isPlaying = false;
             emit('fm:play-state', { isPlaying: false });
             updateLyricTitle();
+            // 正在恢复进度时不要把存档覆盖成 0:00
+            if (!pendingRestore) savePlaybackState(true);
         }
     }
 
@@ -378,12 +441,14 @@ const managerConfigStr = JSON.stringify({
                 state.isPlaying = true;
                 emit('fm:play-state', { isPlaying: true });
                 updateLyricTitle();
+                savePlaybackState(true);
             });
         } else {
             audio.pause();
             state.isPlaying = false;
             emit('fm:play-state', { isPlaying: false });
             updateLyricTitle();
+            savePlaybackState(true);
         }
     }
 
@@ -447,11 +512,13 @@ const managerConfigStr = JSON.stringify({
     function seek(percent) {
         if (!audio.duration) return;
         audio.currentTime = Math.max(0, Math.min(1, percent)) * audio.duration;
+        savePlaybackState(true);
     }
 
     function seekToTime(time) {
         if (!audio.duration) return;
         audio.currentTime = Math.max(0, Math.min(time, audio.duration));
+        savePlaybackState(true);
     }
 
     function playTrackByIndex(index) {
@@ -490,6 +557,32 @@ const managerConfigStr = JSON.stringify({
                 updateLyricTitle();
             }
         }
+
+        // 每秒记录一次播放进度，供下次打开页面恢复
+        savePlaybackState(false);
+    });
+
+    // 元数据加载完成后恢复上次的播放进度
+    audio.addEventListener('loadedmetadata', function () {
+        if (!pendingRestore) return;
+        var restore = pendingRestore;
+        pendingRestore = null;
+
+        var maxTime = isFinite(audio.duration) ? Math.max(0, audio.duration - 1) : 0;
+        if (restore.time > 0 && maxTime > 0) {
+            audio.currentTime = Math.min(restore.time, maxTime);
+        }
+        if (restore.playing) {
+            // 浏览器可能会拦截无交互自动播放，被拦截时保持暂停即可
+            audio.play().then(function () {
+                state.isPlaying = true;
+                emit('fm:play-state', { isPlaying: true });
+                updateLyricTitle();
+            }).catch(function () {
+                state.isPlaying = false;
+                emit('fm:play-state', { isPlaying: false });
+            });
+        }
     });
 
     audio.addEventListener('ended', function () {
@@ -499,6 +592,11 @@ const managerConfigStr = JSON.stringify({
     audio.addEventListener('error', function () {
         state.error = 'Audio playback error';
         emit('fm:error', { message: state.error });
+    });
+
+    // 关闭 / 刷新页面前再存一次进度
+    window.addEventListener('pagehide', function () {
+        savePlaybackState(true);
     });
 
     // ── Init (idempotent) ────────────────────────────────────
@@ -517,8 +615,24 @@ const managerConfigStr = JSON.stringify({
                 // Apply volume
                 audio.volume = state.volume;
 
+                // 优先恢复上次的歌曲与进度（新标签页 / 刷新后不重置）
                 var startIndex = 0;
-                if (state.playMode === 2) {
+                var restored = false;
+                var saved = readSavedPlayback();
+                if (saved) {
+                    for (var s = 0; s < state.playlist.length; s++) {
+                        if (state.playlist[s].url === saved.trackUrl) {
+                            startIndex = s;
+                            restored = true;
+                            pendingRestore = {
+                                time: saved.time || 0,
+                                playing: !!saved.playing
+                            };
+                            break;
+                        }
+                    }
+                }
+                if (!restored && state.playMode === 2) {
                     startIndex = Math.floor(Math.random() * state.playlist.length);
                 }
 
