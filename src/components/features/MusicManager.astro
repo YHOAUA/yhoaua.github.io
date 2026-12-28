@@ -72,6 +72,23 @@ const managerConfigStr = JSON.stringify({
         return min + ':' + (sec < 10 ? '0' : '') + sec;
     }
 
+    /**
+     * 行内译文：原文后跟一个含中文的括号，如
+     * 「夜風に誘われるように (像被夜风召唤般)」
+     * 只把括号里的中文当作译文，普通括号（如 (Yeah)）不处理。
+     */
+    function extractInlineTranslation(text) {
+        var m = text.match(/^(.*?)\s*[\(（]([^()（）]+)[\)）]\s*$/);
+        if (!m) return '';
+        var original = m[1].trim();
+        var translation = m[2].trim();
+        if (!original || !translation) return '';
+        // 括号里是中文，且括号外是外文（假名/拉丁字母）才当作译文
+        if (!/[\u4e00-\u9fff]/.test(translation)) return '';
+        if (!/[a-zA-Z\u3040-\u30ff]/.test(original)) return '';
+        return translation;
+    }
+
     function parseLRC(lrc) {
         if (!lrc) return [];
         var lines = lrc.split('\n');
@@ -82,17 +99,32 @@ const managerConfigStr = JSON.stringify({
             if (matches.length > 0) {
                 var text = line.replace(timeReg, '').trim();
                 if (text) {
+                    var inlineTranslation = extractInlineTranslation(text);
                     matches.forEach(function (match) {
                         var m = parseInt(match[1]);
                         var s = parseInt(match[2]);
                         var ms = parseInt(match[3]);
                         var time = m * 60 + s + ms / (match[3].length === 3 ? 1000 : 100);
-                        result.push({ time: time, text: text });
+                        var entry = { time: time, text: text };
+                        if (inlineTranslation) entry.translation = inlineTranslation;
+                        result.push(entry);
                     });
                 }
             }
         });
-        return result.sort(function (a, b) { return a.time - b.time; });
+        var sorted = result.sort(function (a, b) { return a.time - b.time; });
+
+        // 双语歌词：同一时间戳连续两行，后一行视为前一行（原文）的译文
+        for (var i = 1; i < sorted.length; i++) {
+            if (Math.abs(sorted[i].time - sorted[i - 1].time) < 0.01
+                && !sorted[i - 1].isTranslation
+                && !sorted[i - 1].translation) {
+                sorted[i - 1].translation = sorted[i].text;
+                sorted[i].isTranslation = true;
+            }
+        }
+
+        return sorted;
     }
 
     // ── Audio element (persistent, attached to body) ────────
@@ -182,11 +214,15 @@ const managerConfigStr = JSON.stringify({
     };
     var swupTitleHooked = false;
 
-    /** 当前正在播放的歌词文本，没有则返回空串 */
+    /** 当前正在播放的歌词文本（优先译文），没有则返回空串 */
     function currentLyricText() {
         if (!state.isPlaying || state.currentLrcIndex < 0) return '';
         var line = state.lyrics[state.currentLrcIndex];
-        return line && line.text ? line.text : '';
+        if (!line) return '';
+        // 双语歌词：有译文就显示译文，否则退回原文
+        if (line.translation) return line.translation;
+        if (line.isTranslation) return line.text;
+        return line.text || '';
     }
 
     function updateLyricTitle() {
