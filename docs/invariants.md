@@ -43,7 +43,8 @@
 | B1 | `computePageOffsets(total, limit)` 返回的 offset 严格递增、均为 `limit` 整数倍、且 `< total` | 函数本身 | 属性测试 500 例 |
 | B2 | 第一页 + 其余页正好覆盖全部条目，且不多拉一整页 | 同上 | 同上 |
 | B3 | `limit <= 0` 时返回空数组，不会死循环 | 同上 | 单元测试 |
-| B4 | 有快照时构建**不发起任何网络请求**（快照过期也不抓，只打提示） | `fetchBangumiCollections` 早退分支 | 构建日志：`使用数据快照 (… 已过期，可运行 pnpm bangumi:refresh 更新)` |
+| B4 | 本地构建**不发起任何网络请求**（快照过期也不抓，只打提示） | `fetchBangumiCollections` 早退分支 | 构建日志：`使用数据快照 (… 已过期，可运行 pnpm bangumi:refresh 更新)` |
+| B4b | 数据自动刷新：CI 每次部署前 `pnpm bangumi:refresh`，并每天 12:00（北京时间）定时跑一次，刷新后把快照提交回仓库 | `.github/workflows/deploy.yml` | Actions 运行记录 |
 | B5 | 快照内 `id` 唯一、`subject.id/name/url` 非空、`subject_type` 与分类一致 | 抓取时 `normalizeBangumiCollection` | 已用脚本核对当前快照：390 + 212 条，0 重复、0 缺字段 |
 
 > 注：B5 目前是**一次性脚本核对**，还没有落成自动化测试（快照文件体积较大，测试里按需读取即可）。

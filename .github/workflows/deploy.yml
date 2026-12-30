@@ -6,10 +6,13 @@ env:
 on:
   push:
     branches: [ master ]
+  # 每天自动刷新番组数据并重新部署（UTC 04:00 = 北京时间 12:00）
+  schedule:
+    - cron: '0 4 * * *'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -40,6 +43,24 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
+
+      # 先刷新番组快照；失败也没关系，构建会自动回退到旧快照
+      - name: Refresh Bangumi snapshot
+        run: pnpm bangumi:refresh
+        continue-on-error: true
+
+      # 把刷新后的快照提交回仓库，本地构建也能拿到新数据（无变化时不产生提交）
+      - name: Commit refreshed snapshot
+        run: |
+          if git diff --quiet -- src/data/bangumi; then
+            echo "番组快照无变化"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add src/data/bangumi
+            git commit -m "chore: 自动刷新番组数据"
+            git push
+          fi
 
       - name: Build site
         run: pnpm run build
