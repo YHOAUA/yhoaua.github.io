@@ -233,6 +233,22 @@ async function mapWithConcurrency<T, R>(
 	return results;
 }
 
+/**
+ * 计算需要并发拉取的页起始 offset（第一页 offset=0 由调用方单独拉取）。
+ * 性质：严格递增、均为 limit 的整数倍、最后一个 offset 仍小于 effectiveTotal。
+ */
+export function computePageOffsets(
+	effectiveTotal: number,
+	limit: number,
+): number[] {
+	const offsets: number[] = [];
+	if (limit <= 0 || effectiveTotal <= limit) return offsets;
+	for (let offset = limit; offset < effectiveTotal; offset += limit) {
+		offsets.push(offset);
+	}
+	return offsets;
+}
+
 async function fetchAllPages({
 	username,
 	subjectType,
@@ -263,10 +279,7 @@ async function fetchAllPages({
 	const effectiveTotal =
 		maxTotal > 0 ? Math.min(total, maxTotal) : total || firstBatch.length;
 
-	const offsets: number[] = [];
-	for (let offset = limit; offset < effectiveTotal; offset += limit) {
-		offsets.push(offset);
-	}
+	const offsets = computePageOffsets(effectiveTotal, limit);
 
 	if (offsets.length === 0) return firstBatch;
 
@@ -314,18 +327,15 @@ export async function fetchBangumiCollections({
 
 	const snapshot = await readSnapshot(username, subjectType);
 
+	// 构建永远不因为网络卡住：有快照就直接用，刷新交给 pnpm bangumi:refresh
 	if (snapshot && !force) {
 		const ageMinutes = (Date.now() - Date.parse(snapshot.updatedAt)) / 1000 / 60;
-		const fresh =
-			Number.isFinite(ageMinutes) && ageMinutes < CACHE_TTL_MINUTES;
-
-		// 开发模式直接用快照，避免每次热更新都打外部 API
-		if (fresh || isDev) {
-			console.log(
-				`[Bangumi] 使用数据快照 (subjectType ${subjectType}，${Math.round(ageMinutes)} 分钟前，共 ${snapshot.items.length} 条)`,
-			);
-			return snapshot.items;
-		}
+		const stale =
+			!Number.isFinite(ageMinutes) || ageMinutes > CACHE_TTL_MINUTES;
+		console.log(
+			`[Bangumi] 使用数据快照 (subjectType ${subjectType}，${Math.round(ageMinutes)} 分钟前，共 ${snapshot.items.length} 条)${stale ? "，已过期，可运行 pnpm bangumi:refresh 更新" : ""}`,
+		);
+		return snapshot.items;
 	}
 
 	try {

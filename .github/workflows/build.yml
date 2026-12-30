@@ -43,6 +43,9 @@ jobs:
       - name: Run Astro Check
         run: pnpm astro check
 
+      - name: Run unit and property tests
+        run: pnpm test
+
   build:
     strategy:
       matrix:
