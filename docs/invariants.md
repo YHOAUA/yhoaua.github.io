@@ -45,9 +45,7 @@
 | B3 | `limit <= 0` 时返回空数组，不会死循环 | 同上 | 单元测试 |
 | B4 | 本地构建**不发起任何网络请求**（快照过期也不抓，只打提示） | `fetchBangumiCollections` 早退分支 | 构建日志：`使用数据快照 (… 已过期，可运行 pnpm bangumi:refresh 更新)` |
 | B4b | 数据自动刷新：CI 每次部署前 `pnpm bangumi:refresh`，并每天 12:00（北京时间）定时跑一次，刷新后把快照提交回仓库 | `.github/workflows/deploy.yml` | Actions 运行记录 |
-| B5 | 快照内 `id` 唯一、`subject.id/name/url` 非空、`subject_type` 与分类一致 | 抓取时 `normalizeBangumiCollection` | 已用脚本核对当前快照：390 + 212 条，0 重复、0 缺字段 |
-
-> 注：B5 目前是**一次性脚本核对**，还没有落成自动化测试（快照文件体积较大，测试里按需读取即可）。
+| B5 | 快照内 `id` 唯一、`subject.id/name/url` 非空、`subject_type` 与分类一致 | 抓取时 `normalizeBangumiCollection` | `tests/bangumi-snapshot.test.mjs`（当前 390 + 212 条） |
 
 ---
 
@@ -55,7 +53,7 @@
 
 | # | 不变量 | 保证位置 | 验证 |
 |---|--------|----------|------|
-| G1 | 每张原图要么同时有全尺寸 WebP 和 `-400` 缩略图，要么两者都没有 | `optimize-gallery.mjs` 成对生成 | 当前 125 张：125 对、0 半对、0 缺失 |
+| G1 | 每张原图要么同时有全尺寸 WebP 和 `-400` 缩略图，要么两者都没有 | `optimize-gallery.mjs` 成对生成 | `tests/gallery-pairs.test.mjs`（缺失 `gallery-optimized` 时跳过；当前 125 张：125 对、0 半对） |
 | G2 | `scanAlbumPhotos` 只有在两者都存在时才切到 WebP，否则回退原图 | `gallery-utils.ts` | 代码路径 |
 | G3 | `prune-dist-gallery.mjs` 只删除 `dist/gallery/` 内部、且「全尺寸 + 缩略图都在」的原图 | 路径校验 `isInside` + 双文件存在性检查 | 脚本自带双重校验 |
 | G4 | `prune` 永不触碰 `public/` | 只对 `dist/` 拼接路径 | 同上 |
@@ -98,7 +96,7 @@
 ## 如何复跑这些检查
 
 ```bash
-pnpm test          # 属性测试 + 单元测试（11 个用例）
+pnpm test          # 属性测试 + 单元测试 + 快照/画廊不变量（14 个用例）
 npx astro check    # 类型检查
 npx tsc --noEmit   # 类型检查
 pnpm build         # 完整构建（约 8 秒）
