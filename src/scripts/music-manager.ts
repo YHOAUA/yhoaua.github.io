@@ -228,6 +228,46 @@ export function initMusicManager(config: any): void {
     }
 
     // ── Meting fetch ─────────────────────────────────────────
+    var PLAYLIST_FETCH_TIMEOUT = 6000; // 单个 Meting API 超时（毫秒）
+
+    async function fetchMetingFromApi(baseApi: string) {
+        var m = config.meting;
+        var fetchUrl = baseApi
+            .replace(':server', m.server)
+            .replace(':type', m.type)
+            .replace(':id', m.id)
+            .replace(':auth', m.auth || '')
+            .replace(':r', String(Math.random()));
+        if (m.auth && fetchUrl.indexOf('auth=') === -1) {
+            fetchUrl += '&auth=' + m.auth;
+        }
+
+        var controller = new AbortController();
+        var timer = setTimeout(function () { controller.abort(); }, PLAYLIST_FETCH_TIMEOUT);
+        try {
+            var res = await fetch(fetchUrl, { signal: controller.signal });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            var data = await res.json();
+            if (!Array.isArray(data) || data.length === 0) {
+                throw new Error('Empty playlist');
+            }
+            return data.map(function (item) {
+                return {
+                    name: item.title || item.name || 'Unknown',
+                    artist: item.author || item.artist || 'Unknown',
+                    url: item.url,
+                    pic: item.pic || item.cover || '',
+                    lrc: item.lrc
+                };
+            });
+        } catch (e) {
+            console.warn('Meting API failed for ' + baseApi, e);
+            throw e;
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
     async function fetchMetingData() {
         if (!config.meting) return;
         var m = config.meting;
@@ -240,44 +280,19 @@ export function initMusicManager(config: any): void {
             return;
         }
 
-        var apis = [m.api].concat(m.fallbackApis || []);
+        var apis = [m.api].concat(m.fallbackApis || []).filter(Boolean);
+        if (apis.length === 0) throw new Error('No Meting APIs configured');
 
-        for (var i = 0; i < apis.length; i++) {
-            var baseApi = apis[i];
-            if (!baseApi) continue;
-            try {
-                var fetchUrl = baseApi
-                    .replace(':server', m.server)
-                    .replace(':type', m.type)
-                    .replace(':id', m.id)
-                    .replace(':r', Math.random());
-                if (m.auth) fetchUrl += '&auth=' + m.auth;
-
-                var res = await fetch(fetchUrl);
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                var data = await res.json();
-
-                if (Array.isArray(data) && data.length > 0) {
-                    state.playlist = data.map(function (item) {
-                        return {
-                            name: item.title || item.name || 'Unknown',
-                            artist: item.author || item.artist || 'Unknown',
-                            url: item.url,
-                            pic: item.pic || item.cover || '',
-                            lrc: item.lrc
-                        };
-                    });
-                    writeStorage(STORAGE_KEY_PLAYLIST, {
-                        fetchedAt: Date.now(),
-                        items: state.playlist
-                    });
-                    return;
-                }
-            } catch (e) {
-                console.warn('Meting API failed for ' + baseApi, e);
-            }
+        // 并发请求所有 API，取最先成功的结果；单个 API 卡住不会拖慢整体
+        try {
+            state.playlist = await Promise.any(apis.map(fetchMetingFromApi));
+        } catch (e) {
+            throw new Error('All Meting APIs failed');
         }
-        throw new Error('All Meting APIs failed');
+        writeStorage(STORAGE_KEY_PLAYLIST, {
+            fetchedAt: Date.now(),
+            items: state.playlist
+        });
     }
 
     // ── Lyrics ───────────────────────────────────────────────

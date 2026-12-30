@@ -178,13 +178,20 @@ const widgetId =
 </template>
 
 <script define:vars={{ viewConfigStr, widgetId }} is:inline>
-(function () {
+(function mount() {
     var cfg = JSON.parse(viewConfigStr);
     var widget = document.getElementById(widgetId);
     if (!widget) return;
 
     var mgr = window.__fireflyMusic;
-    if (!mgr) return;
+    if (!mgr) {
+        // 管理器脚本是 defer 的 ES module，首次加载时可能晚于本内联脚本执行；
+        // 等 DOMContentLoaded 再试，确保 window.__fireflyMusic 已就绪。
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', mount, { once: true });
+        }
+        return;
+    }
 
     // ── UI element refs ──────────────────────────────────────
     var ui = {
